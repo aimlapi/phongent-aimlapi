@@ -67,6 +67,8 @@ object ProviderPresets {
         // 列模型接口写明每个模型能不能调用工具、看图和上下文长度
         ProviderPreset("Mistral", ProviderConfig.Kind.OpenAiCompat, "https://api.mistral.ai/v1", caps(vision = true, context = 128_000), familyTokens = listOf("mistral")),
         ProviderPreset("Groq", ProviderConfig.Kind.OpenAiCompat, "https://api.groq.com/openai/v1", caps(context = 128_000)),
+        // 托管多家模型;列模型接口同一个模型按接口各列一条,只留 Chat Completions 的(见 ModelCatalog)
+        ProviderPreset("AI/ML API", ProviderConfig.Kind.OpenAiCompat, "https://api.aimlapi.com/v1", caps()),
         // 自己机器上跑的:地址是本机的默认端口,跑在电脑上时改成电脑的局域网地址;不要 Key
         ProviderPreset("Ollama", ProviderConfig.Kind.OpenAiCompat, "http://127.0.0.1:11434/v1", caps(), selfHosted = true),
         ProviderPreset("LM Studio", ProviderConfig.Kind.OpenAiCompat, "http://127.0.0.1:1234/v1", caps(), selfHosted = true),

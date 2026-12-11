@@ -126,6 +126,38 @@ class ModelCatalogTest {
         assertEquals(listOf(false, false, true, false, false, null, null), list.map { it.chat })
     }
 
+    /** 同一个模型按接口各列一条(AI/ML API 的写法):只留 `openai/chat-completions` 的,别的接口和画图、向量模型不进列表。 */
+    private val perEndpointList = """{"data":[
+        {"id":"deepseek/deepseek-chat","type":"anthropic/messages"},
+        {"id":"deepseek/deepseek-chat","type":"openai/chat-completions"},
+        {"id":"deepseek/deepseek-chat","type":"openai/responses/submit"},
+        {"id":"flux/schnell","type":"openai/image-generations"},
+        {"id":"text-embedding-3-small","type":"openai/embeddings"},
+        {"id":"gpt-4o-mini","type":"openai/chat-completions"}
+    ]}"""
+
+    @Test fun openAiCompatPerEndpointListKeepsOnlyChatCompletions() = runTest {
+        server.enqueue(ok(perEndpointList))
+        val list = models(catalog.openAiCompat("$base/v1", "sk"))
+        assertEquals(listOf("deepseek/deepseek-chat" to true, "gpt-4o-mini" to true), list.map { it.id to it.chat })
+    }
+
+    /** 列表接口跳到别的主机:Key 不跟着过去(OkHttp 换主机时去掉 Authorization),跳过去拿到的列表照样只留对话的。 */
+    @Test fun openAiCompatKeyStaysOnTheListedHostAcrossRedirects() = runTest {
+        val other = MockWebServer().also { it.start() }
+        try {
+            other.enqueue(ok(perEndpointList))
+            val elsewhere = other.url("/v1/models").newBuilder().host("127.0.0.1").build()
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", elsewhere.toString()))
+            val list = models(catalog.openAiCompat(server.url("/v1").newBuilder().host("localhost").build().toString(), "sk-secret"))
+            assertEquals(listOf("deepseek/deepseek-chat", "gpt-4o-mini"), list.map { it.id })
+            assertEquals("Bearer sk-secret", server.takeRequest().getHeader("Authorization"))
+            assertNull(other.takeRequest().getHeader("Authorization"))
+        } finally {
+            other.shutdown()
+        }
+    }
+
     @Test fun chatGptModelListKeepsListedSlugsInServerOrder() = runTest {
         server.enqueue(ok("""{"models":[
             {"slug":"gpt-b","display_name":"GPT B","visibility":"list","input_modalities":["text","image"],

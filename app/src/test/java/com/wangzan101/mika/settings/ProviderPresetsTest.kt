@@ -21,7 +21,7 @@ class ProviderPresetsTest {
                 "DeepSeek", "通义千问", "Kimi", "智谱",
                 "硅基流动", "火山方舟", "MiniMax", "阶跃星辰", "腾讯混元", "百度千帆",
                 "OpenRouter", "OpenCode Go", "Anthropic", "Gemini",
-                "OpenAI", "xAI", "Mistral", "Groq",
+                "OpenAI", "xAI", "Mistral", "Groq", "AI/ML API",
                 "Ollama", "LM Studio",
                 "自定义",
             ),
@@ -40,6 +40,7 @@ class ProviderPresetsTest {
             "阶跃星辰" to "https://api.stepfun.com/v1",
             "腾讯混元" to "https://tokenhub.tencentmaas.com/v1",
             "百度千帆" to "https://qianfan.baidubce.com/v2",
+            "AI/ML API" to "https://api.aimlapi.com/v1",
             "OpenAI" to "https://api.openai.com/v1",
             "xAI" to "https://api.x.ai/v1",
             "Mistral" to "https://api.mistral.ai/v1",
@@ -88,6 +89,12 @@ class ProviderPresetsTest {
         assertEquals("Anthropic", ProviderPresets.forHost("https://api.anthropic.com/v1")?.label)
         assertEquals("OpenAI", ProviderPresets.forHost("https://api.openai.com")?.label)
         assertEquals("DeepSeek", ProviderPresets.forHost("https://api.deepseek.com/v1")?.label)
+        assertEquals("AI/ML API", ProviderPresets.forHost("https://api.aimlapi.com")?.label)
+        // 只认 api.aimlapi.com 这个主机:同名的子域、后缀相像的主机、主站都不算
+        assertNull(ProviderPresets.forHost("https://api.aimlapi.com.evil.example/v1"))
+        assertNull(ProviderPresets.forHost("https://evil-api.aimlapi.com/v1"))
+        assertNull(ProviderPresets.forHost("https://aimlapi.com/v1"))
+        assertNull(ProviderPresets.forBaseUrl("https://api.aimlapi.com.evil.example/v1"))
         assertNull(ProviderPresets.forHost("https://models.example.com/v1"))
         assertNull(ProviderPresets.forHost("http://127.0.0.1:11434/v1"))
         assertNull(ProviderPresets.forHost("not a url"))

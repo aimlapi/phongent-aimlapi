@@ -101,6 +101,8 @@ sealed interface ModelListResult {
  *   `modalities.input`(有 `image/…` 即能看图),以及按协议给地址的 `api` 表(见 [ListedModel.endpoint])。
  *   用 ChatGPT 账号列出的是 `models` 表:名字在 `slug`、显示名在 `display_name`,只留 `visibility` 为 `list` 的、保持服务端的次序;
  *   给了 `input_modalities`、`context_window`、`supported_reasoning_levels` 的照填。
+ *   有的聚合服务(如 AI/ML API)同一个模型按接口各列一条,`type` 写成「格式/接口」(`openai/chat-completions`、
+ *   `anthropic/messages`、`openai/image-generations`…):列表里有 `openai/chat-completions` 的,只留这些条。
  * - Anthropic:`GET {base}/v1/models`,按 `after_id` 翻页;`max_input_tokens` 是上下文,
  *   `capabilities.image_input` / `capabilities.thinking` 是看图和推理。不给工具调用信息。
  * - Gemini:`GET {base}/v1beta/models`,按 `pageToken` 翻页;只留能 `generateContent` 的,
@@ -116,7 +118,9 @@ class ModelCatalog(private val http: OkHttpClient) {
             .apply { if (!apiKey.isNullOrEmpty()) header("Authorization", "Bearer $apiKey") }.build()
         val root = fetch(req).getOrElse { return@run it.asFailure() }
         val data = (root["data"] ?: root["models"]) as? JsonArray ?: return@run ModelListResult.Failed(ListFailure.BadResponse)
-        ModelListResult.Ok(data.mapNotNull { (it as? JsonObject)?.let(::openAiModel) }.distinctBy { it.id })
+        val entries = data.mapNotNull { it as? JsonObject }
+        val chatEntries = entries.filter { it.str("type") == CHAT_COMPLETIONS_TYPE }.ifEmpty { entries }
+        ModelListResult.Ok(chatEntries.mapNotNull(::openAiModel).distinctBy { it.id })
     }
 
     suspend fun anthropic(baseUrl: String, apiKey: String, headers: Map<String, String> = emptyMap()): ModelListResult = run {
@@ -271,8 +275,10 @@ class ModelCatalog(private val http: OkHttpClient) {
     private companion object {
         /** 翻页上限:防止服务端一直给下一页。 */
         const val MAX_PAGES = 10
+        /** 按接口各列一条的列表里,Chat Completions 那条的 `type`(见类注释)。 */
+        const val CHAT_COMPLETIONS_TYPE = "openai/chat-completions"
         /** 列表里 `type` 一项的写法:是对话模型的,和不是的(向量、重排、画图、语音、审核)。 */
-        val CHAT_TYPES = setOf("chat", "llm", "language", "text", "vlm", "code")
+        val CHAT_TYPES = setOf("chat", "llm", "language", "text", "vlm", "code", CHAT_COMPLETIONS_TYPE)
         val NON_CHAT_TYPES = setOf(
             "embedding", "embeddings", "rerank", "reranker", "image", "images", "video", "audio", "tts", "stt", "asr",
             "speech", "transcription", "moderation",
